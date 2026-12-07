@@ -1,0 +1,79 @@
+#!/bin/bash
+set -e
+
+ACTIVE_KVER=$(uname -r)
+DEFAULT_KVER=$(grubby --default-kernel | sed 's|/boot/vmlinuz-||')
+
+if [ "$1" == "--gui" ]; then
+    if [ "$EUID" -ne 0 ]; then
+        exec pkexec "$0" --gui
+    fi
+
+    MENU_ITEMS=()
+    while IFS= read -r kpath; do
+        kver=$(basename "$kpath" | sed 's/^vmlinuz-//')
+        label="Installed"
+        [ "$kver" == "$ACTIVE_KVER" ] && label="$label | ACTIVE"
+        [ "$kver" == "$DEFAULT_KVER" ] && label="$label | DEFAULT BOOT"
+        MENU_ITEMS+=("$kver" "$kver  [$label]")
+    done < <(ls -1 /boot/vmlinuz-* 2>/dev/null | grep -v "rescue")
+
+    MENU_ITEMS+=("INSTALL_ML" "Install / Update Latest Mainline Kernel (ELRepo kernel-ml)")
+    MENU_ITEMS+=("INSTALL_LTS" "Install / Update Stock Rocky LTS Kernel (6.12)")
+
+    CHOICE=$(kdialog --title "TURNLAKE · OS // KERNEL MANAGER" \
+        --menu "Active Kernel: $ACTIVE_KVER\nDefault Boot:  $DEFAULT_KVER\n\nSelect a kernel to set as default boot, or install a branch:" \
+        "${MENU_ITEMS[@]}" 2>/dev/null) || exit 0
+
+    case "$CHOICE" in
+        INSTALL_ML)
+            konsole -e bash -c "dnf --enablerepo=elrepo-kernel install -y kernel-ml kernel-ml-devel && akmods --force && dracut --force; echo 'Done. Press Enter to close.'; read"
+            ;;
+        INSTALL_LTS)
+            konsole -e bash -c "dnf install -y kernel kernel-devel-matched && akmods --force && dracut --force; echo 'Done. Press Enter to close.'; read"
+            ;;
+        *)
+            grubby --set-default="/boot/vmlinuz-$CHOICE"
+            kdialog --title "TURNLAKE · OS // KERNEL MANAGER" \
+                --msgbox "Default boot kernel locked to:\n$CHOICE\n\nReboot to apply."
+            ;;
+    esac
+    exit 0
+fi
+
+if [ "$EUID" -ne 0 ]; then
+    echo "Run with sudo: sudo turnlake-kernel"
+    exit 1
+fi
+
+echo "============================================================"
+echo " TURNLAKE · OS // KERNEL SUBSYSTEM MANAGER"
+echo "============================================================"
+echo " Active Kernel : $ACTIVE_KVER"
+echo " Default Boot  : $DEFAULT_KVER"
+echo "------------------------------------------------------------"
+ls -1 /boot/vmlinuz-* 2>/dev/null | grep -v "rescue" | sed 's|/boot/vmlinuz-|  - |'
+echo "------------------------------------------------------------"
+echo " 1) Switch Default Boot Kernel"
+echo " 2) Install / Update Mainline Kernel (ELRepo kernel-ml)"
+echo " 3) Install / Update Rocky LTS Kernel (6.12)"
+echo " 4) Rebuild NVIDIA/DKMS Modules & Initramfs"
+echo " 5) Exit"
+echo "============================================================"
+read -rp "Select directive [1-5]: " OPT
+
+case "$OPT" in
+    1)
+        read -rp "Paste exact kernel version string: " TARGET
+        grubby --set-default="/boot/vmlinuz-$TARGET"
+        ;;
+    2)
+        dnf --enablerepo=elrepo-kernel install -y kernel-ml kernel-ml-devel && akmods --force && dracut --force
+        ;;
+    3)
+        dnf install -y kernel kernel-devel-matched && akmods --force && dracut --force
+        ;;
+    4)
+        akmods --force && dracut --force
+        ;;
+esac

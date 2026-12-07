@@ -1,0 +1,52 @@
+#!/bin/bash
+set -e
+
+if [ -f /etc/turnlake-gpu.done ]; then
+    exit 0
+fi
+
+# Skip during Live ISO boot so installer stays clean
+if grep -q "rd.live.image" /proc/cmdline; then
+    exit 0
+fi
+
+GPU_INFO=$(lspci -nn | grep -iE "VGA|3D" | grep -i "10de:" || true)
+
+if [ -z "$GPU_INFO" ]; then
+    touch /etc/turnlake-gpu.done
+    exit 0
+fi
+
+DEV_ID=$(echo "$GPU_INFO" | grep -oP '10de:\K[0-9a-fA-F]{4}' | head -n 1 | tr '[:upper:]' '[:lower:]')
+
+# Pascal (1bxx, 1cxx, 1dxx) & Maxwell (13xx, 14xx, 16xx, 17xx) cap at driver 580xx
+if [[ "$DEV_ID" =~ ^(13|14|16|17|1b|1c|1d) ]]; then
+    DRIVER_PKG="akmod-nvidia-580xx"
+    CUDA_PKG="xorg-x11-drv-nvidia-580xx-cuda"
+    LOCK_PATTERN="*nvidia-580xx*"
+    IS_LEGACY=1
+else
+    DRIVER_PKG="akmod-nvidia"
+    CUDA_PKG="xorg-x11-drv-nvidia-cuda"
+    LOCK_PATTERN="*nvidia*"
+    IS_LEGACY=0
+fi
+
+dnf install -y "$DRIVER_PKG" "$CUDA_PKG"
+dnf versionlock add "$LOCK_PATTERN"
+
+grubby --update-kernel=ALL --args="nvidia-drm.modeset=1"
+akmods --force || true
+
+if [ "$IS_LEGACY" -eq 1 ]; then
+    ACTIVE_KVER=$(uname -r)
+    if ! modinfo -k "$ACTIVE_KVER" nvidia &>/dev/null; then
+        LTS_KERNEL=$(ls /boot/vmlinuz-6.12.* 2>/dev/null | head -n 1)
+        if [ -n "$LTS_KERNEL" ]; then
+            grubby --set-default="$LTS_KERNEL"
+        fi
+    fi
+fi
+
+dracut --force
+touch /etc/turnlake-gpu.done

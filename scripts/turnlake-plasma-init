@@ -1,0 +1,24 @@
+#!/bin/bash
+if [ -f "$HOME/.config/turnlake-plasma.done" ]; then
+    exit 0
+fi
+
+sleep 3
+
+if [ -f /usr/share/wallpapers/TurnLakeOS/contents/images/3840x2160.jpg ]; then
+    plasma-apply-wallpaperimage /usr/share/wallpapers/TurnLakeOS/contents/images/3840x2160.jpg || true
+fi
+
+qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
+var allPanels = panels();
+for (var i = 0; i < allPanels.length; i++) {
+    var widgets = allPanels[i].widgets();
+    for (var j = 0; j < widgets.length; j++) {
+        if (widgets[j].type === "org.kde.plasma.kickoff") {
+            widgets[j].currentConfigGroup = ["General"];
+            widgets[j].writeConfig("icon", "turnlakeos-logo");
+        }
+    }
+}' || true
+
+touch "$HOME/.config/turnlake-plasma.done"
