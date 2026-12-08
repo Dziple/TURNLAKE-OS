@@ -1,79 +1,126 @@
-#!/bin/bash
-set -e
+#!/usr/bin/env bash
+set -euo pipefail
 
-ACTIVE_KVER=$(uname -r)
-DEFAULT_KVER=$(grubby --default-kernel | sed 's|/boot/vmlinuz-||')
+GUI_BIN="/usr/local/bin/turnlake-kernel-gui"
 
-if [ "$1" == "--gui" ]; then
-    if [ "$EUID" -ne 0 ]; then
-        exec pkexec "$0" --gui
+if [ "${1:-}" = "--gui" ]; then
+    if [ "$EUID" -eq 0 ]; then
+        echo "Refusing to launch GUI as root. Run turnlake-kernel-gui from your desktop session." >&2
+        exit 1
     fi
+    exec "$GUI_BIN"
+fi
 
-    MENU_ITEMS=()
-    while IFS= read -r kpath; do
+get_default_kernel() {
+    grubby --default-kernel 2>/dev/null | sed 's|/boot/vmlinuz-||' || echo "unknown"
+}
+
+validate_kver() {
+    local kver="$1"
+    if [[ ! "$kver" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[^/[:space:]]+$ ]]; then
+        echo "ERROR: Invalid kernel version string: $kver" >&2
+        exit 1
+    fi
+    if [ ! -f "/boot/vmlinuz-$kver" ]; then
+        echo "ERROR: Kernel image not found: /boot/vmlinuz-$kver" >&2
+        exit 1
+    fi
+}
+
+rebuild_for_kernel() {
+    local target_kver="$1"
+    if command -v akmods >/dev/null 2>&1; then
+        echo "==> Building akmods modules for kernel $target_kver..."
+        akmods --force --kernels "$target_kver" || true
+    fi
+    echo "==> Regenerating initramfs for kernel $target_kver..."
+    dracut --force --kver "$target_kver"
+}
+
+cmd_set_default() {
+    local target="$1"
+    validate_kver "$target"
+    echo "==> Locking default boot kernel to $target..."
+    grubby --set-default="/boot/vmlinuz-$target"
+    echo "Default boot kernel locked to: $target"
+}
+
+cmd_install_ml() {
+    echo "==> Installing/updating ELRepo Mainline kernel (kernel-ml)..."
+    dnf --enablerepo=elrepo-kernel install -y kernel-ml kernel-ml-devel
+    local newest_ml
+    newest_ml=$(ls -1t /boot/vmlinuz-7.* 2>/dev/null | head -n 1 | xargs -r basename | sed 's/^vmlinuz-//' || true)
+    if [ -n "$newest_ml" ]; then
+        rebuild_for_kernel "$newest_ml"
+    fi
+}
+
+cmd_install_lts() {
+    echo "==> Installing/updating Rocky LTS kernel (6.12)..."
+    dnf install -y kernel kernel-devel-matched
+    local newest_lts
+    newest_lts=$(ls -1t /boot/vmlinuz-6.12.* 2>/dev/null | head -n 1 | xargs -r basename | sed 's/^vmlinuz-//' || true)
+    if [ -n "$newest_lts" ]; then
+        rebuild_for_kernel "$newest_lts"
+    fi
+}
+
+cmd_rebuild_all() {
+    for kpath in /boot/vmlinuz-*; do
+        [ -f "$kpath" ] || continue
+        local kver
         kver=$(basename "$kpath" | sed 's/^vmlinuz-//')
-        label="Installed"
-        [ "$kver" == "$ACTIVE_KVER" ] && label="$label | ACTIVE"
-        [ "$kver" == "$DEFAULT_KVER" ] && label="$label | DEFAULT BOOT"
-        MENU_ITEMS+=("$kver" "$kver  [$label]")
-    done < <(ls -1 /boot/vmlinuz-* 2>/dev/null | grep -v "rescue")
+        [[ "$kver" == *rescue* ]] && continue
+        rebuild_for_kernel "$kver"
+    done
+}
 
-    MENU_ITEMS+=("INSTALL_ML" "Install / Update Latest Mainline Kernel (ELRepo kernel-ml)")
-    MENU_ITEMS+=("INSTALL_LTS" "Install / Update Stock Rocky LTS Kernel (6.12)")
-
-    CHOICE=$(kdialog --title "TURNLAKE · OS // KERNEL MANAGER" \
-        --menu "Active Kernel: $ACTIVE_KVER\nDefault Boot:  $DEFAULT_KVER\n\nSelect a kernel to set as default boot, or install a branch:" \
-        "${MENU_ITEMS[@]}" 2>/dev/null) || exit 0
-
-    case "$CHOICE" in
-        INSTALL_ML)
-            konsole -e bash -c "dnf --enablerepo=elrepo-kernel install -y kernel-ml kernel-ml-devel && akmods --force && dracut --force; echo 'Done. Press Enter to close.'; read"
+if [ "${1:-}" = "--helper" ]; then
+    if [ "$EUID" -ne 0 ]; then
+        echo "Helper mode requires root via pkexec." >&2
+        exit 1
+    fi
+    case "${2:-}" in
+        set-default)
+            [ -n "${3:-}" ] || { echo "Missing kernel version" >&2; exit 1; }
+            cmd_set_default "$3"
             ;;
-        INSTALL_LTS)
-            konsole -e bash -c "dnf install -y kernel kernel-devel-matched && akmods --force && dracut --force; echo 'Done. Press Enter to close.'; read"
-            ;;
-        *)
-            grubby --set-default="/boot/vmlinuz-$CHOICE"
-            kdialog --title "TURNLAKE · OS // KERNEL MANAGER" \
-                --msgbox "Default boot kernel locked to:\n$CHOICE\n\nReboot to apply."
-            ;;
+        install-ml) cmd_install_ml ;;
+        install-lts) cmd_install_lts ;;
+        rebuild) cmd_rebuild_all ;;
+        *) echo "Unknown helper directive: ${2:-}" >&2; exit 1 ;;
     esac
     exit 0
 fi
 
 if [ "$EUID" -ne 0 ]; then
-    echo "Run with sudo: sudo turnlake-kernel"
+    echo "Run with sudo for CLI mode: sudo turnlake-kernel"
+    echo "Or launch the tactical GUI:  turnlake-kernel-gui"
     exit 1
 fi
 
+ACTIVE_KVER=$(uname -r)
+DEFAULT_KVER=$(get_default_kernel)
 echo "============================================================"
 echo " TURNLAKE · OS // KERNEL SUBSYSTEM MANAGER"
 echo "============================================================"
 echo " Active Kernel : $ACTIVE_KVER"
 echo " Default Boot  : $DEFAULT_KVER"
 echo "------------------------------------------------------------"
-ls -1 /boot/vmlinuz-* 2>/dev/null | grep -v "rescue" | sed 's|/boot/vmlinuz-|  - |'
+ls -1 /boot/vmlinuz-* 2>/dev/null | grep -v "rescue" | sed 's|/boot/vmlinuz-|  - |' || true
 echo "------------------------------------------------------------"
 echo " 1) Switch Default Boot Kernel"
 echo " 2) Install / Update Mainline Kernel (ELRepo kernel-ml)"
 echo " 3) Install / Update Rocky LTS Kernel (6.12)"
-echo " 4) Rebuild NVIDIA/DKMS Modules & Initramfs"
+echo " 4) Rebuild NVIDIA/DKMS Modules & Initramfs (All Kernels)"
 echo " 5) Exit"
 echo "============================================================"
 read -rp "Select directive [1-5]: " OPT
-
 case "$OPT" in
-    1)
-        read -rp "Paste exact kernel version string: " TARGET
-        grubby --set-default="/boot/vmlinuz-$TARGET"
-        ;;
-    2)
-        dnf --enablerepo=elrepo-kernel install -y kernel-ml kernel-ml-devel && akmods --force && dracut --force
-        ;;
-    3)
-        dnf install -y kernel kernel-devel-matched && akmods --force && dracut --force
-        ;;
-    4)
-        akmods --force && dracut --force
-        ;;
+    1) read -rp "Paste exact kernel version string: " TARGET; cmd_set_default "$TARGET" ;;
+    2) cmd_install_ml ;;
+    3) cmd_install_lts ;;
+    4) cmd_rebuild_all ;;
+    5) exit 0 ;;
+    *) echo "Invalid directive."; exit 1 ;;
 esac
