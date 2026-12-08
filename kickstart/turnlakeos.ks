@@ -18,6 +18,7 @@ clearpart --all --initlabel
 part / --fstype="ext4" --size=14336
 
 bootloader --location=mbr --append="rhgb quiet nvidia-drm.modeset=1"
+xconfig --startxonboot
 
 # Core Rocky 10.3 Repositories (Enterprise bloat excluded)
 url --mirrorlist="https://mirrors.rockylinux.org/mirrorlist?arch=$basearch&repo=BaseOS-10"
@@ -71,7 +72,7 @@ git
 %end
 
 %post --erroronfail
-REPO_RAW="https://raw.githubusercontent.com/Dziple/TURNLAKE-OS/main"
+REPO_RAW="https://raw.githubusercontent.com/Dziple/TURNLAKE-OS/dev"
 
 # 1. OS Identity & Architecture Manifesto
 sed -i 's/^NAME=.*/NAME="TurnLakeOS"/' /etc/os-release
