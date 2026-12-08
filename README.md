@@ -8,7 +8,7 @@ TurnLakeOS is a Rocky Linux 10.3-based KDE Plasma workstation with a dark tactic
 
 - `assets/icons/`: SVG logo and 256px PNG application icon.
 - `assets/wallpapers/`: three 2688×1512 wallpapers and a high-resolution PNG logo master.
-- `configs/`: Calamares, KDE, desktop-launcher, Polkit, and systemd configuration.
+- `configs/`: KDE, desktop-launcher, Polkit, and systemd configuration.
 - `packaging/`: RPM specs for the TurnLakeOS release identity, logos, fonts, and desktop branding.
 - `scripts/`: build helpers, kernel and GPU tools, and Plasma first-login setup.
 - `kickstart/turnlakeos.ks`: ISO Kickstart blueprint.
@@ -22,6 +22,6 @@ sudo dnf install lorax lorax-lmc-novirt pykickstart rpm-build python3-pillow
 sudo ./build-iso.sh
 ```
 
-The script validates and stages the repository, builds the local TurnLakeOS RPMs, and invokes `livemedia-creator`. The ISO and SHA-256 file are written to `../releases/`.
+The script validates and stages the repository, builds the local TurnLakeOS RPMs, and invokes `livemedia-creator`. The live desktop uses Rocky's native Anaconda installer (`liveinst`); the ISO and SHA-256 file are written to `../releases/`.
 
 The kernel manager is available from the KDE application launcher as **TurnLake Kernel Manager** (and on the new user's desktop). Kernel changes require PolicyKit authorization.

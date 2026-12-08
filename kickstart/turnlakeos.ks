@@ -23,16 +23,28 @@ repo --name="appstream" --mirrorlist="https://mirrors.rockylinux.org/mirrorlist?
 repo --name="extras" --mirrorlist="https://mirrors.rockylinux.org/mirrorlist?arch=$basearch&repo=extras-10"
 repo --name="crb" --mirrorlist="https://mirrors.rockylinux.org/mirrorlist?arch=$basearch&repo=CRB-10"
 repo --name="epel" --mirrorlist="https://mirrors.fedoraproject.org/metalink?repo=epel-10&arch=$basearch"
-repo --name="rpmfusion-free" --mirrorlist="https://mirrors.rpmfusion.org/mirrorlist?repo=free-el-10&arch=$basearch"
-repo --name="rpmfusion-nonfree" --mirrorlist="https://mirrors.rpmfusion.org/mirrorlist?repo=nonfree-el-10&arch=$basearch"
+repo --name="rpmfusion-free" --mirrorlist="https://mirrors.rpmfusion.org/mirrorlist?repo=free-el-updates-released-10&arch=$basearch"
+repo --name="rpmfusion-nonfree" --mirrorlist="https://mirrors.rpmfusion.org/mirrorlist?repo=nonfree-el-updates-released-10&arch=$basearch"
 repo --name="elrepo-kernel" --mirrorlist="http://mirrors.elrepo.org/mirrors-elrepo-kernel.el10"
 repo --name="brave-browser" --baseurl="https://brave-browser-rpm-release.s3.brave.com/$basearch"
 
 %packages
-@^kde-desktop-environment
+# Rocky 10 does not publish a KDE comps group; install the supported Plasma set explicitly.
+plasma-desktop
+plasma-workspace
+plasma-workspace-wallpapers
+plasma-setup
+kwin
+sddm
+plasma-systemsettings
+plasma-nm
+plasma-pa
+plasma-breeze
+breeze-icon-theme
+kde-gtk-config
+dolphin
 dracut-live
 @multimedia
-@sound-and-video
 
 # Hybrid UEFI & BIOS Live ISO Bootloaders (Required by Lorax x86.tmpl)
 grub2-efi-x64
@@ -58,10 +70,11 @@ kdialog
 qt6-qttools
 qt6-qtsvg
 
-# Live ISO & Installer
+# Native Rocky live installer
 livesys-scripts
-calamares
-calamares-libs
+anaconda
+anaconda-gui
+anaconda-liveinst
 
 # Core Workstation Applications & Codecs
 brave-browser
@@ -70,16 +83,14 @@ zram-generator
 zram-generator-defaults
 fwupd
 tuned-ppd
-kvantum
 vlc
 ffmpeg
-pdfarranger
 gstreamer1-plugins-bad-*
 gstreamer1-plugins-good-*
-gstreamer1-libav
+gstreamer1-plugin-libav
 curl
 git
-@Development Tools
+@development
 cups
 sane-backends
 sane-backends-drivers-scanners
@@ -166,14 +177,14 @@ EPELREPO
 cat << 'RPMFUSIONREPOS' > /etc/yum.repos.d/rpmfusion-turnlake.repo
 [rpmfusion-free-turnlake]
 name=RPM Fusion for EL 10 - Free
-metalink=https://mirrors.rpmfusion.org/metalink?repo=free-el-10&arch=$basearch
+metalink=https://mirrors.rpmfusion.org/metalink?repo=free-el-updates-released-10&arch=$basearch
 enabled=1
 gpgcheck=1
 gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-rpmfusion-free-el-10
 
 [rpmfusion-nonfree-turnlake]
 name=RPM Fusion for EL 10 - Nonfree
-metalink=https://mirrors.rpmfusion.org/metalink?repo=nonfree-el-10&arch=$basearch
+metalink=https://mirrors.rpmfusion.org/metalink?repo=nonfree-el-updates-released-10&arch=$basearch
 enabled=1
 gpgcheck=1
 gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-rpmfusion-nonfree-el-10
@@ -234,12 +245,10 @@ background=/usr/share/wallpapers/TurnLakeOS/contents/images/2688x1512.jpg
 type=image
 SDDMBG
 
-# 7. Install Theme, Skeleton Defaults, Konsole Profile, Scripts, Services & Calamares
+# 7. Install Theme, Skeleton Defaults, Konsole Profile, Scripts, Services & Installer
 mkdir -p /etc/skel/.config/autostart \
          /etc/skel/Desktop \
          /etc/skel/.local/share/konsole \
-         /etc/calamares/modules \
-         /etc/calamares/branding/turnlakeos \
          /usr/share/polkit-1/actions \
          /usr/share/applications \
          /usr/local/bin
@@ -288,21 +297,6 @@ cp -f "$REPO/configs/desktop/turnlake-kernel.desktop" /etc/skel/Desktop/turnlake
 chmod +x /etc/skel/Desktop/turnlake-kernel.desktop
 cp -f "$REPO/configs/desktop/turnlake-plasma-init.desktop" /etc/skel/.config/autostart/turnlake-plasma-init.desktop
 
-cp -f "$REPO/configs/calamares/settings.conf" /etc/calamares/settings.conf
-cp -f "$REPO/configs/calamares/partition.conf" /etc/calamares/modules/partition.conf
-cp -f "$REPO/configs/calamares/mount.conf" /etc/calamares/modules/mount.conf
-cp -f "$REPO/configs/calamares/unpackfs.conf" /etc/calamares/modules/unpackfs.conf
-cp -f "$REPO/configs/calamares/bootloader.conf" /etc/calamares/modules/bootloader.conf
-cp -f "$REPO/configs/calamares/grubcfg.conf" /etc/calamares/modules/grubcfg.conf
-cp -f "$REPO/configs/calamares/dracut.conf" /etc/calamares/modules/dracut.conf
-cp -f "$REPO/configs/calamares/welcome.conf" /etc/calamares/modules/welcome.conf
-cp -f "$REPO/configs/calamares/packagechooser.conf" /etc/calamares/modules/packagechooser.conf
-cp -f "$REPO/configs/calamares/contextualprocess.conf" /etc/calamares/modules/contextualprocess.conf
-cp -f "$REPO/configs/calamares/users.conf" /etc/calamares/modules/users.conf
-cp -f "$REPO/configs/calamares/shellprocess-postinstall.conf" /etc/calamares/modules/shellprocess.conf
-cp -f "$REPO/configs/calamares/branding/turnlakeos/branding.desc" /etc/calamares/branding/turnlakeos/branding.desc
-cp -f /usr/share/icons/hicolor/256x256/apps/turnlakeos-logo.png /etc/calamares/branding/turnlakeos/logo.png
-
 cat << 'DESK' > /etc/skel/Desktop/install-turnlakeos.desktop
 [Desktop Entry]
 Type=Application
@@ -310,7 +304,7 @@ Version=1.0
 Name=Install TurnLakeOS
 GenericName=System Installer
 Comment=Install TurnLakeOS 10.3 (Night Action) to disk
-Exec=pkexec calamares
+Exec=liveinst
 Icon=turnlakeos-logo
 Terminal=false
 StartupNotify=true
@@ -337,9 +331,14 @@ if rpm -q rocky-release >/dev/null 2>&1 || rpm -q rocky-logos >/dev/null 2>&1; t
     exit 1
 fi
 
-for REQ_BIN in brave-browser onlyoffice-desktopeditors calamares /usr/local/bin/turnlake-kernel /usr/local/bin/turnlake-kernel-gui; do
+for REQ_BIN in brave-browser onlyoffice-desktopeditors liveinst anaconda /usr/local/bin/turnlake-kernel /usr/local/bin/turnlake-kernel-gui; do
     command -v "$REQ_BIN" >/dev/null 2>&1 || { echo "FATAL: Missing required binary $REQ_BIN"; exit 1; }
 done
+
+rpm -q anaconda-gui anaconda-liveinst plasma-desktop plasma-workspace kwin sddm >/dev/null || {
+    echo "FATAL: Native installer or required KDE Plasma packages are missing"
+    exit 1
+}
 
 python3 -m py_compile /usr/local/bin/turnlake-kernel-gui || { echo "FATAL: Kernel GUI has a Python syntax error"; exit 1; }
 test -x /usr/local/bin/turnlake-kernel-gui || { echo "FATAL: Kernel GUI is not executable"; exit 1; }
@@ -354,10 +353,6 @@ for REQ_FILE in \
     /usr/share/wallpapers/TurnLakeOS/contents/images/2688x1512.jpg \
     /usr/share/wallpapers/TurnLakeRecon/contents/images/2688x1512.jpg \
     /usr/share/wallpapers/TurnLakeMonolith/contents/images/2688x1512.jpg \
-    /etc/calamares/settings.conf \
-    /etc/calamares/modules/mount.conf \
-    /etc/calamares/modules/unpackfs.conf \
-    /etc/calamares/modules/bootloader.conf \
     /usr/share/applications/turnlake-kernel.desktop \
     /etc/skel/Desktop/install-turnlakeos.desktop \
     /etc/skel/Desktop/turnlake-kernel.desktop \
