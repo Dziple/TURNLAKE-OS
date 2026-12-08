@@ -1,23 +1,37 @@
-#!/bin/bash
-if [ -f "$HOME/.config/turnlake-plasma.done" ]; then
+#!/usr/bin/env bash
+set -uo pipefail
+
+DONE_FLAG="$HOME/.config/turnlake-plasma.done"
+if [ -f "$DONE_FLAG" ]; then
     exit 0
 fi
 
-sleep 3
-
-# Trust desktop installer shortcut in KDE Plasma 6
-if [ -f "$HOME/Desktop/install-turnlakeos.desktop" ]; then
-    chmod +x "$HOME/Desktop/install-turnlakeos.desktop"
-    gio set "$HOME/Desktop/install-turnlakeos.desktop" metadata::trusted true 2>/dev/null || true
+DESKTOP_INSTALLER="$HOME/Desktop/install-turnlakeos.desktop"
+if [ -f "$DESKTOP_INSTALLER" ]; then
+    chmod +x "$DESKTOP_INSTALLER" || true
+    gio set "$DESKTOP_INSTALLER" metadata::trusted true 2>/dev/null || true
 fi
 
-# Apply default TurnLake Tactical wallpaper
+PLASMA_READY=0
+for _ in $(seq 1 30); do
+    if qdbus6 org.kde.plasmashell /PlasmaShell >/dev/null 2>&1; then
+        PLASMA_READY=1
+        break
+    fi
+    sleep 1
+done
+
+[ "$PLASMA_READY" -eq 1 ] || exit 0
+
+WALLPAPER_OK=0
 if [ -f /usr/share/wallpapers/TurnLakeOS/contents/images/3840x2160.jpg ]; then
-    plasma-apply-wallpaperimage /usr/share/wallpapers/TurnLakeOS/contents/images/3840x2160.jpg || true
+    if plasma-apply-wallpaperimage /usr/share/wallpapers/TurnLakeOS/contents/images/3840x2160.jpg; then
+        WALLPAPER_OK=1
+    fi
 fi
 
-# Set Kickoff start menu icon to TurnLakeOS logo
-qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
+KICKOFF_OK=0
+if qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
 var allPanels = panels();
 for (var i = 0; i < allPanels.length; i++) {
     var widgets = allPanels[i].widgets();
@@ -27,6 +41,11 @@ for (var i = 0; i < allPanels.length; i++) {
             widgets[j].writeConfig("icon", "turnlakeos-logo");
         }
     }
-}' || true
+}'; then
+    KICKOFF_OK=1
+fi
 
-touch "$HOME/.config/turnlake-plasma.done"
+if [ "$WALLPAPER_OK" -eq 1 ] && [ "$KICKOFF_OK" -eq 1 ]; then
+    mkdir -p "$(dirname "$DONE_FLAG")"
+    touch "$DONE_FLAG"
+fi

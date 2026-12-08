@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 
 REPO_DIR="$(dirname "$(readlink -f "$0")")"
@@ -13,6 +13,22 @@ if [ "$EUID" -ne 0 ]; then
     exit 1
 fi
 
+for REQUIRED_ASSET in \
+    "$REPO_DIR/assets/wallpapers/hero.jpg" \
+    "$REPO_DIR/assets/wallpapers/recon.jpg" \
+    "$REPO_DIR/assets/wallpapers/monolith.jpg" \
+    "$REPO_DIR/assets/icons/turnlakeos-logo.svg"; do
+    if [ ! -s "$REQUIRED_ASSET" ]; then
+        echo "FATAL: Required asset missing or empty: $REQUIRED_ASSET"
+        exit 1
+    fi
+done
+
+if [ ! -s "$REPO_DIR/assets/icons/turnlakeos-logo.png" ] && [ ! -s "$REPO_DIR/assets/wallpapers/turnlakeos-logo.png" ]; then
+    echo "FATAL: Missing turnlakeos-logo.png in assets/icons/ or assets/wallpapers/"
+    exit 1
+fi
+
 echo "==> Validating Kickstart blueprint: $KS_FILE"
 ksvalidator "$KS_FILE"
 
@@ -20,7 +36,6 @@ echo "==> Staging local repository assets to $STAGE_DIR"
 rm -rf "$STAGE_DIR" "$OUT_DIR" /var/tmp/lmc-work-*
 mkdir -p "$STAGE_DIR" "$RELEASE_DIR"
 cp -a "$REPO_DIR"/. "$STAGE_DIR/"
-
 trap 'rm -rf "$STAGE_DIR"' EXIT
 
 echo "==> Building TurnLakeOS 10.3 (Night Action) Official ISO..."
