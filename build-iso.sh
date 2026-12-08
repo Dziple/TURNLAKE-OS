@@ -4,6 +4,7 @@ set -euo pipefail
 REPO_DIR="$(dirname "$(readlink -f "$0")")"
 KS_FILE="$REPO_DIR/kickstart/turnlakeos.ks"
 STAGE_DIR="/var/tmp/turnlake-repo-stage"
+OUT_PARENT=""
 OUT_DIR=""
 LMC_TMP_DIR=""
 RPM_OUT_DIR="$STAGE_DIR/local-rpms"
@@ -14,8 +15,8 @@ BUILD_OK=0
 cleanup() {
     [ -z "$STAGE_DIR" ] || rm -rf "$STAGE_DIR"
     [ -z "$LMC_TMP_DIR" ] || rm -rf "$LMC_TMP_DIR"
-    if [ "$BUILD_OK" -eq 1 ] && [ -n "$OUT_DIR" ]; then
-        rm -rf "$OUT_DIR"
+    if [ "$BUILD_OK" -eq 1 ] && [ -n "$OUT_PARENT" ]; then
+        rm -rf "$OUT_PARENT"
     fi
 }
 
@@ -57,7 +58,8 @@ if [ -e "$STAGE_DIR" ]; then
 fi
 
 echo "==> Staging local repository assets to $STAGE_DIR"
-OUT_DIR="$(mktemp -d /var/tmp/turnlake-iso-output.XXXXXX)"
+OUT_PARENT="$(mktemp -d /var/tmp/turnlake-iso-output.XXXXXX)"
+OUT_DIR="$OUT_PARENT/result"
 LMC_TMP_DIR="$(mktemp -d /var/tmp/turnlake-lmc-work.XXXXXX)"
 trap cleanup EXIT
 mkdir -p "$STAGE_DIR" "$RELEASE_DIR"
