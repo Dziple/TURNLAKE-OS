@@ -69,6 +69,28 @@ git
 
 # Strip Enterprise Server Bloat
 -rocky-release-sap
+# TurnLakeOS Workstation Tools & Media
+-libvirt-daemon
+# TurnLakeOS Workstation Tools & Media
+@"Development Tools"
+cups
+sane-backends
+sane-backends-drivers-scanners
+ark
+kwrite
+samba
+samba-client
+dragon
+okular
+spectacle
+qbittorrent
+-libvirt
+-libvirt-daemon
+-virt-manager
+-virt-install
+-libreoffice*
+-firefox
+-firefox-*
 %end
 
 %post --erroronfail
@@ -162,6 +184,7 @@ fi
 
 sed -i 's/^installonly_limit=.*/installonly_limit=4/' /etc/dnf/dnf.conf
 curl -fsSL "$REPO_RAW/MANIFESTO.md" -o /etc/manifesto
+curl -fsSL "$REPO_RAW/scripts/configure-apps.sh" | bash
 
 # 2. Disable Enterprise Repositories Permanently
 dnf config-manager --set-disabled "*sap*" "*highavailability*" "*resilientstorage*" "*nfv*" "*rt*" || true
