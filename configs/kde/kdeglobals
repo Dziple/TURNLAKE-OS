@@ -1,4 +1,5 @@
 [General]
+BrowserApplication=brave-browser.desktop
 ColorScheme=TurnLakeTactical
 Name=TurnLake Tactical
 accentColorFromWallpaper=false
