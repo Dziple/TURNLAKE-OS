@@ -1,21 +1,56 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
-KS_FILE="$(dirname "$(readlink -f "$0")")/kickstart/turnlakeos.ks"
-OUT_DIR="/var/tmp/turnlake-iso"
+REPO_DIR="$(dirname "$(readlink -f "$0")")"
+KS_FILE="$REPO_DIR/kickstart/turnlakeos.ks"
+STAGE_DIR="/var/tmp/turnlake-repo-stage"
+OUT_DIR="/var/tmp/turnlake-iso/official-out"
+RELEASE_DIR="$(dirname "$REPO_DIR")/releases"
+ISO_NAME="TurnLakeOS-10.3-NightAction-x86_64.iso"
 
-echo "Validating Kickstart blueprint: $KS_FILE"
+if [ "$EUID" -ne 0 ]; then
+    echo "Please run with sudo: sudo ./build-iso.sh"
+    exit 1
+fi
+
+echo "==> Validating Kickstart blueprint: $KS_FILE"
 ksvalidator "$KS_FILE"
 
-echo "Cleaning previous build directory: $OUT_DIR"
-rm -rf "$OUT_DIR"
+echo "==> Staging local repository assets to $STAGE_DIR"
+rm -rf "$STAGE_DIR" "$OUT_DIR" /var/tmp/lmc-work-*
+mkdir -p "$STAGE_DIR" "$RELEASE_DIR"
+cp -a "$REPO_DIR"/. "$STAGE_DIR/"
 
-echo "Building TurnLakeOS 10.3 ISO..."
-livemedia-creator --make-iso --no-virt \
-  --resultdir="$OUT_DIR" \
-  --project="TurnLakeOS" \
-  --releasever="10.3" \
-  --volid="TurnLakeOS-10.3-x86_64" \
-  --ks="$KS_FILE"
+trap 'rm -rf "$STAGE_DIR"' EXIT
 
-echo "Build complete. ISO located in $OUT_DIR/images/"
+echo "==> Building TurnLakeOS 10.3 (Night Action) Official ISO..."
+livemedia-creator \
+  --ks "$KS_FILE" \
+  --no-virt \
+  --make-iso \
+  --compression zstd \
+  --project "TurnLakeOS" \
+  --volid "TurnLakeOS-10-3-x86_64" \
+  --iso-name "$ISO_NAME" \
+  --releasever "10" \
+  --resultdir "$OUT_DIR"
+
+BUILT_ISO=$(find "$OUT_DIR" -name "*.iso" | head -n 1)
+if [ -z "$BUILT_ISO" ]; then
+    echo "ERROR: No ISO file produced in $OUT_DIR"
+    exit 1
+fi
+
+mv -f "$BUILT_ISO" "$RELEASE_DIR/$ISO_NAME"
+if [ -n "${SUDO_USER:-}" ]; then
+    chown "$SUDO_USER:$SUDO_USER" "$RELEASE_DIR/$ISO_NAME"
+fi
+
+cd "$RELEASE_DIR"
+sha256sum "$ISO_NAME" > "$ISO_NAME.sha256"
+if [ -n "${SUDO_USER:-}" ]; then
+    chown "$SUDO_USER:$SUDO_USER" "$ISO_NAME.sha256"
+fi
+
+echo "==> Build complete!"
+ls -lh "$RELEASE_DIR/$ISO_NAME" "$RELEASE_DIR/$ISO_NAME.sha256"

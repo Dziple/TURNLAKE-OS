@@ -5,10 +5,18 @@ fi
 
 sleep 3
 
+# Trust desktop installer shortcut in KDE Plasma 6
+if [ -f "$HOME/Desktop/install-turnlakeos.desktop" ]; then
+    chmod +x "$HOME/Desktop/install-turnlakeos.desktop"
+    gio set "$HOME/Desktop/install-turnlakeos.desktop" metadata::trusted true 2>/dev/null || true
+fi
+
+# Apply default TurnLake Tactical wallpaper
 if [ -f /usr/share/wallpapers/TurnLakeOS/contents/images/3840x2160.jpg ]; then
     plasma-apply-wallpaperimage /usr/share/wallpapers/TurnLakeOS/contents/images/3840x2160.jpg || true
 fi
 
+# Set Kickoff start menu icon to TurnLakeOS logo
 qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
 var allPanels = panels();
 for (var i = 0; i < allPanels.length; i++) {
