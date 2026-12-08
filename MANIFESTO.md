@@ -11,7 +11,7 @@ Inspired by the unyielding, deep-cover operations of modern defense networks, Tu
 Core Directives of the System:
 1. Absolute Operator Autonomy: The machine belongs entirely to the person sitting in front of the glass. You possess complete root authority, unhindered by telemetry, corporate backdoors, or artificial guardrails.
 2. Tactical Spatial Efficiency: Utilizing a crisp, geometric desktop environment styled meticulously in Space Grotesk, the interface is optimized for rapid data assimilation. Zero clutter. Zero distractions. Maximum situational awareness.
-3. Hardened Resiliency: Built on an immutable, rock-solid core foundation, the system is designed to survive critical failures, network isolation, and targeted intrusions. It boots clean, stays clean, and runs fast.
+3. Hardened Resiliency: Built on a rock-solid, hardened core foundation, the system is designed to survive critical failures, network isolation, and targeted intrusions. It boots clean, stays clean, and runs fast.
 
 This is not a general-purpose playground. It is a tactical command center for your digital life.
 Secure the perimeter. Deploy TurnLakeOS.

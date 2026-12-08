@@ -2,57 +2,26 @@
 
 > *"Secure the perimeter."*
 
-**TurnLakeOS** is a hardened, daily-driver workstation Linux distribution built on a **Rocky Linux 10.3** enterprise foundation and powered by **KDE Plasma 6.8 on Wayland**. Inspired by the deep-cover defense aesthetic of *The Night Agent*, it eliminates enterprise server bloat and post-install friction—delivering a tactical, zero-downtime command center for developers, creators, and power users.
+TurnLakeOS is a Rocky Linux 10.3-based KDE Plasma workstation with a dark tactical theme, TurnLakeOS wallpapers and PNG branding, and a graphical kernel manager.
 
-## Repository Structure
+## Repository layout
 
-```text
-├── assets/
-│   ├── icons/                          # Place turnlakeos-logo.jpg here
-│   └── wallpapers/                     # Place hero.jpg, recon.jpg, monolith.jpg here
-├── configs/
-│   ├── calamares/                      # Installer zram & Minimal/Full profile selector
-│   ├── desktop/                        # .desktop launcher & Plasma autostart
-│   ├── kde/                            # TurnLakeTactical color scheme & /etc/skel configs
-│   ├── polkit/                         # PolicyKit rule for GUI Kernel Manager
-│   └── systemd/                        # First-boot NVIDIA hardware auto-detect service
-├── kickstart/
-│   └── turnlakeos.ks                   # Complete reproducible ISO Kickstart blueprint
-├── scripts/
-│   ├── turnlake-gpu-detect             # Auto-detects Pascal (580xx) vs modern NVIDIA GPUs
-│   ├── turnlake-kernel                 # GUI & CLI Kernel Manager (ELRepo ML vs Rocky LTS)
-│   ├── turnlake-plasma-init            # Applies default wallpaper & Start Menu logo on first login
-│   └── turnlake-banner.sh              # Classified terminal ASCII greeting
-├── build-iso.sh                        # One-command ISO builder using livemedia-creator
-└── MANIFESTO.md                        # Official TurnLakeOS Architecture Manifesto (TL-OS-882-INIT)
+- `assets/icons/`: SVG logo and 256px PNG application icon.
+- `assets/wallpapers/`: three 2688×1512 wallpapers and a high-resolution PNG logo master.
+- `configs/`: Calamares, KDE, desktop-launcher, Polkit, and systemd configuration.
+- `packaging/`: RPM specs for the TurnLakeOS release identity, logos, fonts, and desktop branding.
+- `scripts/`: build helpers, kernel and GPU tools, and Plasma first-login setup.
+- `kickstart/turnlakeos.ks`: ISO Kickstart blueprint.
+
+## Build the ISO
+
+Run on a Rocky Linux 10 build host with `livemedia-creator`, `ksvalidator`, `rpmbuild`, Python Pillow, and the required repositories enabled:
+
+```bash
+sudo dnf install lorax lorax-lmc-novirt pykickstart rpm-build python3-pillow
+sudo ./build-iso.sh
 ```
 
-## Quick Setup & Push to GitHub
+The script validates and stages the repository, builds the local TurnLakeOS RPMs, and invokes `livemedia-creator`. The ISO and SHA-256 file are written to `../releases/`.
 
-1. Extract this archive and drop your downloaded TurnLakeOS artwork into the `assets/` folders:
-   - `assets/wallpapers/hero.jpg` (TurnLake Tactical Hero Wallpaper)
-   - `assets/wallpapers/recon.jpg` (TurnLake LIDAR Recon Wallpaper)
-   - `assets/wallpapers/monolith.jpg` (TurnLake Night Monolith Wallpaper)
-   - `assets/icons/turnlakeos-logo.jpg` (TurnLakeOS Start Menu Icon)
-2. Initialize and push to your repository:
-   ```bash
-   git init
-   git branch -M main
-   git remote add origin https://github.com/Dziple/TURNLAKE-OS.git
-   git add .
-   git commit -m "Initial TurnLakeOS 10.3 (Night Action) architecture & Kickstart build"
-   git push -u origin main
-   ```
-
-## Build the Bootable ISO (Rocky Linux 10.3 Host)
-
-1. Install the ISO build tools:
-   ```bash
-   sudo dnf install lorax lorax-lmc-novirt pykickstart -y
-   ```
-2. Validate and build the bootable ISO:
-   ```bash
-   chmod +x build-iso.sh
-   ./build-iso.sh
-   ```
-3. The resulting bootable image will be generated at `/var/tmp/turnlake-iso/images/boot.iso`.
+The kernel manager is available from the KDE application launcher as **TurnLake Kernel Manager** (and on the new user's desktop). Kernel changes require PolicyKit authorization.

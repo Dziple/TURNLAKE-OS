@@ -14,8 +14,8 @@ strings:
     versionedName:       "TurnLakeOS 10.3 (Night Action)"
     shortVersionedName:  "TurnLakeOS 10.3"
     bootloaderEntryName: "TurnLakeOS"
-    productUrl:          "https://TBD"
-    supportUrl:          "https://TBD"
+    productUrl:          "https://turnlakeos.org/"
+    supportUrl:          "https://turnlakeos.org/"
     knownIssuesUrl:      "https://github.com/Dziple/TURNLAKE-OS/issues"
 
 images:

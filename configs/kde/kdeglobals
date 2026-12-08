@@ -1,4 +1,5 @@
 [General]
+AccentColor=102,252,241
 BrowserApplication=brave-browser.desktop
 ColorScheme=TurnLakeTactical
 Name=TurnLake Tactical
@@ -9,6 +10,10 @@ menuFont=Space Grotesk,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 smallestReadableFont=Space Grotesk,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 toolBarFont=Space Grotesk,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 
+[Icons]
+Theme=breeze-dark
+
 [KDE]
 LookAndFeelPackage=org.kde.breezedark.desktop
 SingleClick=false
+widgetStyle=Breeze
