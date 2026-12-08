@@ -1,0 +1,13 @@
+[Unit]
+Description=TurnLakeOS NVIDIA Hardware Auto-Detection & Driver Lock
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=!/etc/turnlake-gpu.done
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/turnlake-gpu-detect
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

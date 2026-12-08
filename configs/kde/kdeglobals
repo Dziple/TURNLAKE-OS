@@ -1,0 +1,13 @@
+[General]
+ColorScheme=TurnLakeTactical
+Name=TurnLake Tactical
+accentColorFromWallpaper=false
+fixed=Share Tech Mono,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+font=Space Grotesk,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+menuFont=Space Grotesk,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+smallestReadableFont=Space Grotesk,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+toolBarFont=Space Grotesk,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+
+[KDE]
+LookAndFeelPackage=org.kde.breezedark.desktop
+SingleClick=false

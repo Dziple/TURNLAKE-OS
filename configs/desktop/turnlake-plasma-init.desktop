@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=TurnLakeOS Plasma Branding Init
+Exec=/usr/local/bin/turnlake-plasma-init
+OnlyShowIn=KDE;
+NoDisplay=true
