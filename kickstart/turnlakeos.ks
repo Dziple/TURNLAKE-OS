@@ -72,13 +72,96 @@ git
 %end
 
 %post --erroronfail
-REPO_RAW="https://raw.githubusercontent.com/Dziple/TURNLAKE-OS/dev"
+REPO_RAW="https://raw.githubusercontent.com/Dziple/TURNLAKE-OS/main"
 
-# 1. OS Identity & Architecture Manifesto
-sed -i 's/^NAME=.*/NAME="TurnLakeOS"/' /etc/os-release
-sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="TurnLakeOS 10.3 (Night Action)"/' /etc/os-release
+# 1. Full OS Identity Rebrand & Architecture Manifesto
+cat << 'OSREL' > /usr/lib/os-release
+NAME="TurnLakeOS"
+VERSION="10.3 (Night Action)"
+ID="turnlakeos"
+ID_LIKE="rhel centos fedora"
+VERSION_ID="10.3"
+PLATFORM_ID="platform:el10"
+PRETTY_NAME="TurnLakeOS 10.3 (Night Action)"
+ANSI_COLOR="0;36"
+LOGO="turnlakeos-logo"
+CPE_NAME="cpe:/o:turnlakeos:turnlakeos:10.3:GA"
+HOME_URL="https://turnlakeos.org/"
+DOCUMENTATION_URL="https://turnlakeos.org/"
+SUPPORT_URL="https://turnlakeos.org/"
+BUG_REPORT_URL="https://github.com/Dziple/TURNLAKE-OS/issues"
+REDHAT_BUGZILLA_PRODUCT="TurnLakeOS"
+REDHAT_BUGZILLA_PRODUCT_VERSION=10.3
+REDHAT_SUPPORT_PRODUCT="TurnLakeOS"
+REDHAT_SUPPORT_PRODUCT_VERSION=10.3
+OSREL
+ln -sf /usr/lib/os-release /etc/os-release
+
+echo "TurnLakeOS release 10.3 (Night Action)" > /etc/system-release
+echo "TurnLakeOS release 10.3 (Night Action)" > /etc/redhat-release
+printf "TurnLakeOS 10.3 (Night Action) (\\l)\n\n" > /etc/issue
+printf "TurnLakeOS 10.3 (Night Action)\n" > /etc/issue.net
+
+mkdir -p /etc/xdg
+cat << 'ABOUTKDE' > /etc/xdg/kcm-about-distrorc
+[General]
+LogoPath=/usr/share/icons/hicolor/256x256/apps/turnlakeos-logo.png
+Website=https://turnlakeos.org
+Variant=Night Action
+UseOSReleaseVersion=true
+ABOUTKDE
+
+if [ -f /etc/default/grub ]; then
+    sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="TurnLakeOS"/' /etc/default/grub
+else
+    echo 'GRUB_DISTRIBUTOR="TurnLakeOS"' > /etc/default/grub
+fi
+
+# 1. Full OS Identity Rebrand & Architecture Manifesto
+cat << 'OSREL' > /usr/lib/os-release
+NAME="TurnLakeOS"
+VERSION="10.3 (Night Action)"
+ID="turnlakeos"
+ID_LIKE="rhel centos fedora"
+VERSION_ID="10.3"
+PLATFORM_ID="platform:el10"
+PRETTY_NAME="TurnLakeOS 10.3 (Night Action)"
+ANSI_COLOR="0;36"
+LOGO="turnlakeos-logo"
+CPE_NAME="cpe:/o:turnlakeos:turnlakeos:10.3:GA"
+HOME_URL="https://turnlakeos.org/"
+DOCUMENTATION_URL="https://turnlakeos.org/"
+SUPPORT_URL="https://turnlakeos.org/"
+BUG_REPORT_URL="https://github.com/Dziple/TURNLAKE-OS/issues"
+REDHAT_BUGZILLA_PRODUCT="TurnLakeOS"
+REDHAT_BUGZILLA_PRODUCT_VERSION=10.3
+REDHAT_SUPPORT_PRODUCT="TurnLakeOS"
+REDHAT_SUPPORT_PRODUCT_VERSION=10.3
+OSREL
+ln -sf /usr/lib/os-release /etc/os-release
+
+echo "TurnLakeOS release 10.3 (Night Action)" > /etc/system-release
+echo "TurnLakeOS release 10.3 (Night Action)" > /etc/redhat-release
+printf "TurnLakeOS 10.3 (Night Action) (\\l)\n\n" > /etc/issue
+printf "TurnLakeOS 10.3 (Night Action)\n" > /etc/issue.net
+
+mkdir -p /etc/xdg
+cat << 'ABOUTKDE' > /etc/xdg/kcm-about-distrorc
+[General]
+LogoPath=/usr/share/icons/hicolor/256x256/apps/turnlakeos-logo.png
+Website=https://turnlakeos.org
+Variant=Night Action
+UseOSReleaseVersion=true
+ABOUTKDE
+
+if [ -f /etc/default/grub ]; then
+    sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="TurnLakeOS"/' /etc/default/grub
+else
+    echo 'GRUB_DISTRIBUTOR="TurnLakeOS"' > /etc/default/grub
+fi
+
 sed -i 's/^installonly_limit=.*/installonly_limit=4/' /etc/dnf/dnf.conf
-curl -sL "$REPO_RAW/MANIFESTO.md" -o /etc/manifesto
+curl -fsSL "$REPO_RAW/MANIFESTO.md" -o /etc/manifesto
 
 # 2. Disable Enterprise Repositories Permanently
 dnf config-manager --set-disabled "*sap*" "*highavailability*" "*resilientstorage*" "*nfv*" "*rt*" || true
