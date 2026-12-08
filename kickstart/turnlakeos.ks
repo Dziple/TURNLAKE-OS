@@ -30,7 +30,13 @@ repo --name="rpmfusion-free" --mirrorlist="https://mirrors.rpmfusion.org/mirrorl
 repo --name="rpmfusion-nonfree" --mirrorlist="https://mirrors.rpmfusion.org/mirrorlist?repo=nonfree-el-10&arch=$basearch"
 repo --name="elrepo-kernel" --mirrorlist="http://mirrors.elrepo.org/mirrors-elrepo-kernel.el10"
 
-%packages
+# Third-Party Multimedia, OpenH264 & Workstation Repos (EL10)
+repo --name="epel" --mirrorlist="https://mirrors.fedoraproject.org/mirrorlist?repo=epel-10&arch=$basearch"
+repo --name="cisco-openh264" --baseurl="https://codecs.fedoraproject.org/openh264/epel/10/$basearch/"
+repo --name="rpmfusion-free" --mirrorlist="https://mirrors.rpmfusion.org/mirrorlist?repo=free-el-10&arch=$basearch"
+repo --name="rpmfusion-nonfree" --mirrorlist="https://mirrors.rpmfusion.org/mirrorlist?repo=nonfree-el-10&arch=$basearch"
+
+%packages --ignoremissing
 @^kde-desktop-environment
 dracut-live
 @multimedia
@@ -56,9 +62,8 @@ flatpak
 zram-generator
 zram-generator-defaults
 fwupd
-power-profiles-daemon
+tuned-ppd
 kvantum
-kvantum-qt5
 vlc
 ffmpeg
 gstreamer1-plugins-bad-*
@@ -73,7 +78,7 @@ git
 # TurnLakeOS Workstation Tools & Media
 -libvirt-daemon
 # TurnLakeOS Workstation Tools & Media
-@"Development Tools"
+@Development Tools
 cups
 sane-backends
 sane-backends-drivers-scanners
