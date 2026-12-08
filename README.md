@@ -38,7 +38,7 @@
    ```bash
    git init
    git branch -M main
-   git remote add origin https://github.com/Dziple/TURNLAKE-OS-.git
+   git remote add origin https://github.com/Dziple/TURNLAKE-OS.git
    git add .
    git commit -m "Initial TurnLakeOS 10.3 (Night Action) architecture & Kickstart build"
    git push -u origin main

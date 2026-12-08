@@ -1,7 +1,7 @@
 # ==============================================================================
 # TURNLAKE · OS // AUTOMATED KICKSTART BUILD BLUEPRINT (ROCKY LINUX 10.3)
 # DOCUMENT ID: TL-OS-882-INIT
-# REPOSITORY: https://github.com/Dziple/TURNLAKE-OS-.git
+# REPOSITORY: https://github.com/Dziple/TURNLAKE-OS.git
 # ==============================================================================
 
 lang en_US.UTF-8
@@ -71,7 +71,7 @@ git
 %end
 
 %post --erroronfail
-REPO_RAW="https://raw.githubusercontent.com/Dziple/TURNLAKE-OS-/main"
+REPO_RAW="https://raw.githubusercontent.com/Dziple/TURNLAKE-OS/main"
 
 # 1. OS Identity & Architecture Manifesto
 sed -i 's/^NAME=.*/NAME="TurnLakeOS"/' /etc/os-release
