@@ -32,6 +32,7 @@ repo --name="elrepo-kernel" --mirrorlist="http://mirrors.elrepo.org/mirrors-elre
 
 %packages
 @^kde-desktop-environment
+dracut-live
 @multimedia
 @sound-and-video
 
