@@ -69,13 +69,18 @@ echo "==> Building TurnLakeOS release, logo, font, and branding RPMs..."
 "$STAGE_DIR/scripts/build-rpms.sh" "$RPM_OUT_DIR"
 
 echo "==> Building TurnLakeOS 10.3 (Night Action) Official ISO..."
+if [ -e "$OUT_DIR" ]; then
+    echo "FATAL: Refusing to pass an existing result directory to livemedia-creator: $OUT_DIR"
+    exit 1
+fi
+
 livemedia-creator \
   --ks "$KS_FILE" \
   --no-virt \
   --make-iso \
   --rootfs-type squashfs \
   --tmp "$LMC_TMP_DIR" \
-  --logfile "$OUT_DIR/livemedia.log" \
+  --logfile "$OUT_PARENT/livemedia.log" \
   --compression zstd \
   --project "TurnLakeOS" \
   --volid "TurnLakeOS-10-3-x86_64" \
