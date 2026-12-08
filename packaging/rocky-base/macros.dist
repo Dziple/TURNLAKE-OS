@@ -1,0 +1,20 @@
+# dist macros.
+
+%__bootstrap ~bootstrap
+%rocky_ver 10
+%rocky 10
+%centos_ver 10
+%centos 10
+%rhel 10
+%distcore .el10
+%dist %{!?distprefix0:%{?distprefix}}%{expand:%{lua:for i=0,9999 do print("%{?distprefix" .. i .."}") end}}%{distcore}%{?distsuffix}%{?with_bootstrap:~bootstrap}
+%el10 1
+
+%dist_vendor         RESF
+%dist_name           Rocky Linux
+%dist_purl_namespace rocky
+%dist_home_url       https://rockylinux.org/
+%dist_bug_report_url https://bugs.rockylinux.org/
+%dist_debuginfod_url https://debuginfod.rockylinux.org/
+
+#### End basic Rocky Linux macros
