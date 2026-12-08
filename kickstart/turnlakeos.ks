@@ -8,19 +8,19 @@ lang en_US.UTF-8
 keyboard us
 timezone UTC --utc
 rootpw --lock
-user --name=operator --groups=wheel,libvirt --plaintext --password=turnlake
+user --name=operator --groups=wheel --plaintext --password=turnlake
 selinux --enforcing
 firewall --enabled --service=mdns
 network --bootproto=dhcp --device=link --activate
 
 zerombr
 clearpart --all --initlabel
-part / --fstype="ext4" --size=14336
+part / --fstype="ext4" --size=16384
 
 bootloader --location=mbr --append="rhgb quiet nvidia-drm.modeset=1"
 xconfig --startxonboot
 
-# Core Rocky 10.3 Repositories (Enterprise bloat excluded)
+# Core Rocky 10.3 & Third-Party Workstation Repositories
 url --mirrorlist="https://mirrors.rockylinux.org/mirrorlist?arch=$basearch&repo=BaseOS-10"
 repo --name="appstream" --mirrorlist="https://mirrors.rockylinux.org/mirrorlist?arch=$basearch&repo=AppStream-10"
 repo --name="extras" --mirrorlist="https://mirrors.rockylinux.org/mirrorlist?arch=$basearch&repo=extras-10"
@@ -29,15 +29,22 @@ repo --name="epel" --mirrorlist="https://mirrors.fedoraproject.org/metalink?repo
 repo --name="rpmfusion-free" --mirrorlist="https://mirrors.rpmfusion.org/mirrorlist?repo=free-el-10&arch=$basearch"
 repo --name="rpmfusion-nonfree" --mirrorlist="https://mirrors.rpmfusion.org/mirrorlist?repo=nonfree-el-10&arch=$basearch"
 repo --name="elrepo-kernel" --mirrorlist="http://mirrors.elrepo.org/mirrors-elrepo-kernel.el10"
-
-# Third-Party Multimedia, OpenH264 & Workstation Repos (EL10)
 repo --name="cisco-openh264" --baseurl="https://codecs.fedoraproject.org/openh264/epel/10/$basearch/"
+repo --name="brave-browser" --baseurl="https://brave-browser-rpm-release.s3.brave.com/$basearch" --noverifyssl
 
 %packages --ignoremissing
 @^kde-desktop-environment
 dracut-live
 @multimedia
 @sound-and-video
+
+# Hybrid UEFI & BIOS Live ISO Bootloaders (Required by Lorax x86.tmpl)
+grub2-efi-x64
+grub2-efi-x64-cdboot
+shim-x64
+syslinux
+grub2-pc
+grub2-pc-modules
 
 # Kernels & Build Infrastructure
 kernel
@@ -54,7 +61,8 @@ livesys-scripts
 calamares
 calamares-libs
 
-# Core Workstation Utilities & Codecs
+# Core Workstation Applications & Codecs
+brave-browser
 flatpak
 zram-generator
 zram-generator-defaults
@@ -69,12 +77,6 @@ gstreamer1-plugin-openh264
 gstreamer1-libav
 curl
 git
-
-# Strip Enterprise Server Bloat
--rocky-release-sap
-# TurnLakeOS Workstation Tools & Media
--libvirt-daemon
-# TurnLakeOS Workstation Tools & Media
 @Development Tools
 cups
 sane-backends
@@ -87,6 +89,10 @@ dragon
 okular
 spectacle
 qbittorrent
+
+# Strip Enterprise Server Bloat & Upstream Brand Wallpapers
+-rocky-release-sap
+-rocky-backgrounds
 -libvirt
 -libvirt-daemon
 -virt-manager
@@ -96,51 +102,21 @@ qbittorrent
 -firefox-*
 %end
 
-%post --erroronfail
-REPO_RAW="https://raw.githubusercontent.com/Dziple/TURNLAKE-OS/main"
-
-# 1. Full OS Identity Rebrand & Architecture Manifesto
-cat << 'OSREL' > /usr/lib/os-release
-NAME="TurnLakeOS"
-VERSION="10.3 (Night Action)"
-ID="turnlakeos"
-ID_LIKE="rhel centos fedora"
-VERSION_ID="10.3"
-PLATFORM_ID="platform:el10"
-PRETTY_NAME="TurnLakeOS 10.3 (Night Action)"
-ANSI_COLOR="0;36"
-LOGO="turnlakeos-logo"
-CPE_NAME="cpe:/o:turnlakeos:turnlakeos:10.3:GA"
-HOME_URL="https://turnlakeos.org/"
-DOCUMENTATION_URL="https://turnlakeos.org/"
-SUPPORT_URL="https://turnlakeos.org/"
-BUG_REPORT_URL="https://github.com/Dziple/TURNLAKE-OS/issues"
-REDHAT_BUGZILLA_PRODUCT="TurnLakeOS"
-REDHAT_BUGZILLA_PRODUCT_VERSION=10.3
-REDHAT_SUPPORT_PRODUCT="TurnLakeOS"
-REDHAT_SUPPORT_PRODUCT_VERSION=10.3
-OSREL
-ln -sf /usr/lib/os-release /etc/os-release
-
-echo "TurnLakeOS release 10.3 (Night Action)" > /etc/system-release
-echo "TurnLakeOS release 10.3 (Night Action)" > /etc/redhat-release
-printf "TurnLakeOS 10.3 (Night Action) (\\l)\n\n" > /etc/issue
-printf "TurnLakeOS 10.3 (Night Action)\n" > /etc/issue.net
-
-mkdir -p /etc/xdg
-cat << 'ABOUTKDE' > /etc/xdg/kcm-about-distrorc
-[General]
-LogoPath=/usr/share/icons/hicolor/256x256/apps/turnlakeos-logo.png
-Website=https://turnlakeos.org
-Variant=Night Action
-UseOSReleaseVersion=true
-ABOUTKDE
-
-if [ -f /etc/default/grub ]; then
-    sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="TurnLakeOS"/' /etc/default/grub
-else
-    echo 'GRUB_DISTRIBUTOR="TurnLakeOS"' > /etc/default/grub
+# Stage local repository assets directly into target rootfs (no fragile GitHub curls)
+%post --nochroot --erroronfail
+set -euo pipefail
+STAGE="/var/tmp/turnlake-repo-stage"
+if [ ! -d "$STAGE" ]; then
+    echo "ERROR: Repo staging directory $STAGE not found!"
+    exit 1
 fi
+mkdir -p "$ANA_INSTALL_PATH/tmp/turnlake-repo"
+cp -a "$STAGE"/. "$ANA_INSTALL_PATH/tmp/turnlake-repo/"
+%end
+
+%post --erroronfail
+set -euo pipefail
+REPO="/tmp/turnlake-repo"
 
 # 1. Full OS Identity Rebrand & Architecture Manifesto
 cat << 'OSREL' > /usr/lib/os-release
@@ -186,11 +162,31 @@ else
 fi
 
 sed -i 's/^installonly_limit=.*/installonly_limit=4/' /etc/dnf/dnf.conf
-curl -fsSL "$REPO_RAW/MANIFESTO.md" -o /etc/manifesto
-curl -fsSL "$REPO_RAW/scripts/configure-apps.sh" | bash
+cp -f "$REPO/MANIFESTO.md" /etc/manifesto
 
-# 2. Disable Enterprise Repositories Permanently
+# 2. Configure Persistent Repositories & Install External Workstation Suites
+dnf config-manager --set-enabled crb || true
 dnf config-manager --set-disabled "*sap*" "*highavailability*" "*resilientstorage*" "*nfv*" "*rt*" || true
+
+cat << 'OPENH264' > /etc/yum.repos.d/cisco-openh264.repo
+[cisco-openh264]
+name=Cisco OpenH264 Repository for EL10
+baseurl=https://codecs.fedoraproject.org/openh264/epel/10/$basearch/
+enabled=1
+gpgcheck=0
+OPENH264
+
+cat << 'BRAVEREPO' > /etc/yum.repos.d/brave-browser.repo
+[brave-browser]
+name=Brave Browser
+baseurl=https://brave-browser-rpm-release.s3.brave.com/$basearch
+enabled=1
+gpgcheck=0
+BRAVEREPO
+
+dnf install -y --nogpgcheck \
+  https://download.onlyoffice.com/install/desktop/editors/linux/onlyoffice-desktopeditors.x86_64.rpm \
+  https://downloads.sejda-cdn.com/sejda-desktop_7.8.4_amd64.rpm
 
 # 3. Enable Flathub & Core Services
 flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true
@@ -198,23 +194,25 @@ systemctl enable power-profiles-daemon
 
 # 4. Install Space Grotesk & Share Tech Typography
 mkdir -p /usr/local/share/fonts/turnlakeos
-curl -sL "https://raw.githubusercontent.com/google/fonts/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf" -o /usr/local/share/fonts/turnlakeos/SpaceGrotesk.ttf || true
-curl -sL "https://raw.githubusercontent.com/google/fonts/main/ofl/sharetechmono/ShareTechMono-Regular.ttf" -o /usr/local/share/fonts/turnlakeos/ShareTechMono-Regular.ttf || true
-curl -sL "https://raw.githubusercontent.com/google/fonts/main/ofl/sharetech/ShareTech-Regular.ttf" -o /usr/local/share/fonts/turnlakeos/ShareTech-Regular.ttf || true
+curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf" -o /usr/local/share/fonts/turnlakeos/SpaceGrotesk.ttf || true
+curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/sharetechmono/ShareTechMono-Regular.ttf" -o /usr/local/share/fonts/turnlakeos/ShareTechMono-Regular.ttf || true
+curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/sharetech/ShareTech-Regular.ttf" -o /usr/local/share/fonts/turnlakeos/ShareTech-Regular.ttf || true
 chmod 644 /usr/local/share/fonts/turnlakeos/*.ttf || true
 fc-cache -fv || true
 
-# 5. Pull Wallpapers & Start Menu Logo from GitHub Repo
-mkdir -p /usr/share/wallpapers/TurnLakeOS/contents/images
-mkdir -p /usr/share/wallpapers/TurnLakeRecon/contents/images
-mkdir -p /usr/share/wallpapers/TurnLakeMonolith/contents/images
-mkdir -p /usr/share/icons/hicolor/256x256/apps
-mkdir -p /usr/share/color-schemes
+# 5. Purge All Rocky Linux Wallpapers & Install TurnLakeOS Wallpapers + Logo
+rm -rf /usr/share/wallpapers/Rocky* /usr/share/wallpapers/rocky* /usr/share/backgrounds/rocky*
 
-curl -fsSL "$REPO_RAW/assets/wallpapers/hero.jpg" -o /usr/share/wallpapers/TurnLakeOS/contents/images/3840x2160.jpg || true
-curl -fsSL "$REPO_RAW/assets/wallpapers/recon.jpg" -o /usr/share/wallpapers/TurnLakeRecon/contents/images/3840x2160.jpg || true
-curl -fsSL "$REPO_RAW/assets/wallpapers/monolith.jpg" -o /usr/share/wallpapers/TurnLakeMonolith/contents/images/3840x2160.jpg || true
-curl -fsSL "$REPO_RAW/assets/icons/turnlakeos-logo.png" -o /usr/share/icons/hicolor/256x256/apps/turnlakeos-logo.png || true
+mkdir -p /usr/share/wallpapers/TurnLakeOS/contents/images \
+         /usr/share/wallpapers/TurnLakeRecon/contents/images \
+         /usr/share/wallpapers/TurnLakeMonolith/contents/images \
+         /usr/share/icons/hicolor/256x256/apps \
+         /usr/share/color-schemes
+
+cp -f "$REPO/assets/wallpapers/hero.jpg" /usr/share/wallpapers/TurnLakeOS/contents/images/3840x2160.jpg
+cp -f "$REPO/assets/wallpapers/recon.jpg" /usr/share/wallpapers/TurnLakeRecon/contents/images/3840x2160.jpg
+cp -f "$REPO/assets/wallpapers/monolith.jpg" /usr/share/wallpapers/TurnLakeMonolith/contents/images/3840x2160.jpg
+cp -f "$REPO/assets/wallpapers/turnlakeos-logo.png" /usr/share/icons/hicolor/256x256/apps/turnlakeos-logo.png
 gtk-update-icon-cache -f -t /usr/share/icons/hicolor || true
 
 cat << 'M1' > /usr/share/wallpapers/TurnLakeOS/metadata.json
@@ -227,31 +225,71 @@ cat << 'M3' > /usr/share/wallpapers/TurnLakeMonolith/metadata.json
 {"KPlugin": {"Id": "TurnLakeMonolith", "Name": "TurnLake Night Monolith"}}
 M3
 
-# 6. Install Theme, Skeleton Defaults, Scripts, Services & Calamares Configs
-mkdir -p /etc/skel/.config/autostart /etc/skel/.local/share/konsole /etc/calamares/modules /usr/share/polkit-1/actions
+# 6. Install Theme, Skeleton Defaults, Desktop Installer Icon, Scripts & Services
+mkdir -p /etc/skel/.config/autostart \
+         /etc/skel/Desktop \
+         /etc/skel/.local/share/konsole \
+         /etc/calamares/modules \
+         /usr/share/polkit-1/actions \
+         /usr/share/applications \
+         /usr/local/bin
 
-curl -sL "$REPO_RAW/configs/kde/TurnLakeTactical.colors" -o /usr/share/color-schemes/TurnLakeTactical.colors
-curl -sL "$REPO_RAW/configs/kde/kdeglobals" -o /etc/skel/.config/kdeglobals
-curl -sL "$REPO_RAW/scripts/turnlake-banner.sh" -o /etc/profile.d/turnlake-banner.sh
+cp -f "$REPO/configs/kde/TurnLakeTactical.colors" /usr/share/color-schemes/TurnLakeTactical.colors
+cp -f "$REPO/configs/kde/kdeglobals" /etc/skel/.config/kdeglobals
+cp -f "$REPO/configs/kde/mimeapps.list" /etc/xdg/mimeapps.list
+cp -f "$REPO/scripts/turnlake-banner.sh" /etc/profile.d/turnlake-banner.sh
 chmod 644 /etc/profile.d/turnlake-banner.sh
 
-curl -sL "$REPO_RAW/scripts/turnlake-gpu-detect" -o /usr/local/bin/turnlake-gpu-detect
-curl -sL "$REPO_RAW/scripts/turnlake-kernel" -o /usr/local/bin/turnlake-kernel
-curl -sL "$REPO_RAW/scripts/turnlake-plasma-init" -o /usr/local/bin/turnlake-plasma-init
+cp -f "$REPO/scripts/turnlake-gpu-detect" /usr/local/bin/turnlake-gpu-detect
+cp -f "$REPO/scripts/turnlake-kernel" /usr/local/bin/turnlake-kernel
+cp -f "$REPO/scripts/turnlake-plasma-init" /usr/local/bin/turnlake-plasma-init
 chmod +x /usr/local/bin/turnlake-gpu-detect /usr/local/bin/turnlake-kernel /usr/local/bin/turnlake-plasma-init
 
-curl -sL "$REPO_RAW/configs/systemd/turnlake-gpu-detect.service" -o /etc/systemd/system/turnlake-gpu-detect.service
+cp -f "$REPO/configs/systemd/turnlake-gpu-detect.service" /etc/systemd/system/turnlake-gpu-detect.service
 systemctl enable turnlake-gpu-detect.service
 
-curl -sL "$REPO_RAW/configs/polkit/org.turnlakeos.kernel.policy" -o /usr/share/polkit-1/actions/org.turnlakeos.kernel.policy
-curl -sL "$REPO_RAW/configs/desktop/turnlake-kernel.desktop" -o /usr/share/applications/turnlake-kernel.desktop
-curl -sL "$REPO_RAW/configs/desktop/turnlake-plasma-init.desktop" -o /etc/skel/.config/autostart/turnlake-plasma-init.desktop
+cp -f "$REPO/configs/polkit/org.turnlakeos.kernel.policy" /usr/share/polkit-1/actions/org.turnlakeos.kernel.policy
+cp -f "$REPO/configs/desktop/turnlake-kernel.desktop" /usr/share/applications/turnlake-kernel.desktop
+cp -f "$REPO/configs/desktop/turnlake-plasma-init.desktop" /etc/skel/.config/autostart/turnlake-plasma-init.desktop
 
-curl -sL "$REPO_RAW/configs/calamares/partition.conf" -o /etc/calamares/modules/partition.conf
-curl -sL "$REPO_RAW/configs/calamares/packagechooser.conf" -o /etc/calamares/modules/packagechooser.conf
+cp -f "$REPO/configs/calamares/partition.conf" /etc/calamares/modules/partition.conf
+cp -f "$REPO/configs/calamares/packagechooser.conf" /etc/calamares/modules/packagechooser.conf
 
+# Create "Install TurnLakeOS" Desktop Shortcut
+cat << 'DESK' > /etc/skel/Desktop/install-turnlakeos.desktop
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Install TurnLakeOS
+GenericName=System Installer
+Comment=Install TurnLakeOS 10.3 (Night Action) to disk
+Exec=pkexec calamares
+Icon=turnlakeos-logo
+Terminal=false
+StartupNotify=true
+Categories=System;
+DESK
+chmod +x /etc/skel/Desktop/install-turnlakeos.desktop
+
+# Set ELRepo Mainline Kernel 7.x as default
 ML_KERNEL=$(ls /boot/vmlinuz-7.* 2>/dev/null | head -n 1)
 if [ -n "$ML_KERNEL" ]; then
     grubby --set-default="$ML_KERNEL"
 fi
+
+# Clean up staged repo directory
+rm -rf /tmp/turnlake-repo
+
+# 7. Automated Build Verification Gate (Fails build immediately if any asset/app is missing)
+for REQ_BIN in brave-browser onlyoffice-desktopeditors sejda-desktop calamares /usr/local/bin/turnlake-kernel; do
+    command -v "$REQ_BIN" >/dev/null 2>&1 || { echo "FATAL: Missing required binary $REQ_BIN"; exit 1; }
+done
+for REQ_FILE in \
+    /etc/manifesto \
+    /usr/share/icons/hicolor/256x256/apps/turnlakeos-logo.png \
+    /usr/share/wallpapers/TurnLakeOS/contents/images/3840x2160.jpg \
+    /etc/skel/Desktop/install-turnlakeos.desktop \
+    /etc/skel/.config/autostart/turnlake-plasma-init.desktop; do
+    [ -f "$REQ_FILE" ] || { echo "FATAL: Missing required file $REQ_FILE"; exit 1; }
+done
 %end
