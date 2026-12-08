@@ -132,7 +132,7 @@ set -euo pipefail
 REPO="/tmp/turnlake-repo"
 
 # Install the owned release and branding files so Rocky package upgrades cannot restore their defaults.
-dnf install -y "$REPO"/local-rpms/*.rpm
+dnf --disablerepo='*' install -y "$REPO"/local-rpms/*.rpm
 
 mkdir -p /etc/xdg
 cat << 'ABOUTKDE' > /etc/xdg/kcm-about-distrorc
