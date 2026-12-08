@@ -72,7 +72,7 @@ git
 %end
 
 %post --erroronfail
-REPO_RAW="https://raw.githubusercontent.com/Dziple/TURNLAKE-OS/main"
+REPO_RAW="https://raw.githubusercontent.com/Dziple/TURNLAKE-OS/dev"
 
 # 1. OS Identity & Architecture Manifesto
 sed -i 's/^NAME=.*/NAME="TurnLakeOS"/' /etc/os-release
