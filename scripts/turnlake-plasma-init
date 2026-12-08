@@ -24,10 +24,15 @@ done
 [ "$PLASMA_READY" -eq 1 ] || exit 0
 
 WALLPAPER_OK=0
-if [ -f /usr/share/wallpapers/TurnLakeOS/contents/images/3840x2160.jpg ]; then
-    if plasma-apply-wallpaperimage /usr/share/wallpapers/TurnLakeOS/contents/images/3840x2160.jpg; then
+WALLPAPER_PATH="/usr/share/wallpapers/TurnLakeOS/contents/images/2688x1512.jpg"
+if [ -f "$WALLPAPER_PATH" ]; then
+    if plasma-apply-wallpaperimage "$WALLPAPER_PATH"; then
         WALLPAPER_OK=1
     fi
+fi
+
+if command -v plasma-apply-colorscheme >/dev/null 2>&1; then
+    plasma-apply-colorscheme TurnLakeTactical >/dev/null 2>&1 || true
 fi
 
 KICKOFF_OK=0

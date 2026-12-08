@@ -4,12 +4,35 @@ set -euo pipefail
 REPO_DIR="$(dirname "$(readlink -f "$0")")"
 KS_FILE="$REPO_DIR/kickstart/turnlakeos.ks"
 STAGE_DIR="/var/tmp/turnlake-repo-stage"
-OUT_DIR="/var/tmp/turnlake-iso/official-out"
+OUT_DIR=""
+LMC_TMP_DIR=""
+RPM_OUT_DIR="$STAGE_DIR/local-rpms"
 RELEASE_DIR="$(dirname "$REPO_DIR")/releases"
 ISO_NAME="TurnLakeOS-10.3-NightAction-x86_64.iso"
+BUILD_OK=0
+
+cleanup() {
+    [ -z "$STAGE_DIR" ] || rm -rf "$STAGE_DIR"
+    [ -z "$LMC_TMP_DIR" ] || rm -rf "$LMC_TMP_DIR"
+    if [ "$BUILD_OK" -eq 1 ] && [ -n "$OUT_DIR" ]; then
+        rm -rf "$OUT_DIR"
+    fi
+}
 
 if [ "$EUID" -ne 0 ]; then
     echo "Please run with sudo: sudo ./build-iso.sh"
+    exit 1
+fi
+
+for REQUIRED_TOOL in ksvalidator livemedia-creator rpmbuild; do
+    if ! command -v "$REQUIRED_TOOL" >/dev/null 2>&1; then
+        echo "FATAL: Required build tool is missing: $REQUIRED_TOOL"
+        exit 1
+    fi
+done
+
+if ! python3 -c 'from PIL import Image' >/dev/null 2>&1; then
+    echo "FATAL: Python Pillow is required to build the TurnLakeOS logo RPM."
     exit 1
 fi
 
@@ -17,32 +40,40 @@ for REQUIRED_ASSET in \
     "$REPO_DIR/assets/wallpapers/hero.jpg" \
     "$REPO_DIR/assets/wallpapers/recon.jpg" \
     "$REPO_DIR/assets/wallpapers/monolith.jpg" \
-    "$REPO_DIR/assets/icons/turnlakeos-logo.svg"; do
+    "$REPO_DIR/assets/icons/turnlakeos-logo.svg" \
+    "$REPO_DIR/assets/wallpapers/turnlakeos-logo.png"; do
     if [ ! -s "$REQUIRED_ASSET" ]; then
         echo "FATAL: Required asset missing or empty: $REQUIRED_ASSET"
         exit 1
     fi
 done
 
-if [ ! -s "$REPO_DIR/assets/icons/turnlakeos-logo.png" ] && [ ! -s "$REPO_DIR/assets/wallpapers/turnlakeos-logo.png" ]; then
-    echo "FATAL: Missing turnlakeos-logo.png in assets/icons/ or assets/wallpapers/"
-    exit 1
-fi
-
 echo "==> Validating Kickstart blueprint: $KS_FILE"
 ksvalidator "$KS_FILE"
 
+if [ -e "$STAGE_DIR" ]; then
+    echo "FATAL: Refusing to overwrite existing staging directory: $STAGE_DIR"
+    exit 1
+fi
+
 echo "==> Staging local repository assets to $STAGE_DIR"
-rm -rf "$STAGE_DIR" "$OUT_DIR" /var/tmp/lmc-work-*
+OUT_DIR="$(mktemp -d /var/tmp/turnlake-iso-output.XXXXXX)"
+LMC_TMP_DIR="$(mktemp -d /var/tmp/turnlake-lmc-work.XXXXXX)"
+trap cleanup EXIT
 mkdir -p "$STAGE_DIR" "$RELEASE_DIR"
 cp -a "$REPO_DIR"/. "$STAGE_DIR/"
-trap 'rm -rf "$STAGE_DIR"' EXIT
+
+echo "==> Building TurnLakeOS release, logo, font, and branding RPMs..."
+"$STAGE_DIR/scripts/build-rpms.sh" "$RPM_OUT_DIR"
 
 echo "==> Building TurnLakeOS 10.3 (Night Action) Official ISO..."
 livemedia-creator \
   --ks "$KS_FILE" \
   --no-virt \
   --make-iso \
+  --rootfs-type squashfs \
+  --tmp "$LMC_TMP_DIR" \
+  --logfile "$OUT_DIR/livemedia.log" \
   --compression zstd \
   --project "TurnLakeOS" \
   --volid "TurnLakeOS-10-3-x86_64" \
@@ -69,3 +100,4 @@ fi
 
 echo "==> Build complete!"
 ls -lh "$RELEASE_DIR/$ISO_NAME" "$RELEASE_DIR/$ISO_NAME.sha256"
+BUILD_OK=1
