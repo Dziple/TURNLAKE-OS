@@ -1,0 +1,30 @@
+---
+componentName: turnlakeos
+welcomeStyleCalamares: true
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 960px,620px
+windowPlacement: center
+
+strings:
+    productName:         "TurnLakeOS"
+    shortProductName:    "TurnLakeOS"
+    version:             "10.3 (Night Action)"
+    shortVersion:        "10.3"
+    versionedName:       "TurnLakeOS 10.3 (Night Action)"
+    shortVersionedName:  "TurnLakeOS 10.3"
+    bootloaderEntryName: "TurnLakeOS"
+    productUrl:          "https://TBD"
+    supportUrl:          "https://TBD"
+    knownIssuesUrl:      "https://github.com/Dziple/TURNLAKE-OS/issues"
+
+images:
+    productLogo:         "logo.png"
+    productIcon:         "logo.png"
+    productWelcome:      "logo.png"
+
+style:
+    SidebarBackground:        "#0A1128"
+    SidebarText:              "#E6EEF5"
+    SidebarTextCurrent:       "#0B0C10"
+    SidebarBackgroundCurrent: "#66FCF1"

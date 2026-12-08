@@ -1,8 +1,12 @@
 [Desktop Entry]
-Name=TurnLake Kernel Manager
-Comment=Switch between Mainline (kernel-ml) and Rocky LTS kernels
-Exec=/usr/local/bin/turnlake-kernel --gui
-Icon=utilities-system-monitor
-Terminal=false
 Type=Application
-Categories=System;Settings;
+Version=1.0
+Name=TurnLake Kernel Manager
+GenericName=Kernel Subsystem Manager
+Comment=Switch between ELRepo Mainline and Rocky LTS kernels
+Exec=/usr/local/bin/turnlake-kernel-gui
+Icon=turnlakeos-logo
+Terminal=false
+StartupNotify=true
+Categories=System;Settings;Qt;
+Keywords=kernel;grub;elrepo;lts;nvidia;

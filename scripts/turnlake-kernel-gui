@@ -1,0 +1,326 @@
+#!/usr/bin/env python3
+"""
+TURNLAKE · OS // TACTICAL KERNEL SUBSYSTEM MANAGER (GUI)
+Runs unprivileged in the user's Wayland/X11 session and delegates
+privileged boot/DNF operations to /usr/local/bin/turnlake-kernel via pkexec.
+"""
+
+import glob
+import os
+import platform
+import re
+import subprocess
+import sys
+
+from PyQt6.QtCore import QProcess, Qt, QSize
+from PyQt6.QtGui import QFont, QIcon
+from PyQt6.QtSvgWidgets import QSvgWidget
+from PyQt6.QtWidgets import (
+    QApplication,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QListWidgetItem,
+    QMainWindow,
+    QMessageBox,
+    QPlainTextEdit,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+LOGO_SVG = "/usr/share/icons/hicolor/scalable/apps/turnlakeos-logo.svg"
+HELPER_BIN = "/usr/local/bin/turnlake-kernel"
+
+QSS = """
+QMainWindow, QWidget#root {
+    background-color: #0B0C10;
+    color: #E6EEF5;
+    font-family: "Space Grotesk", "Noto Sans", sans-serif;
+}
+QFrame#headerCard, QFrame#panelCard {
+    background-color: #0A1128;
+    border: 1px solid #1F2833;
+    border-radius: 6px;
+}
+QFrame#accentLine {
+    background-color: #66FCF1;
+    min-height: 2px;
+    max-height: 2px;
+}
+QLabel#titleLabel {
+    color: #E6EEF5;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+QLabel#subLabel {
+    color: #45A29E;
+    font-family: "Share Tech Mono", monospace;
+    font-size: 11px;
+    letter-spacing: 1px;
+}
+QLabel#metaLabel {
+    color: #C5D1DE;
+    font-family: "Share Tech Mono", monospace;
+    font-size: 12px;
+}
+QListWidget {
+    background-color: #1F2833;
+    border: 1px solid #2C3947;
+    border-radius: 4px;
+    padding: 6px;
+    font-family: "Share Tech Mono", monospace;
+    font-size: 12px;
+    color: #E6EEF5;
+    outline: none;
+}
+QListWidget::item {
+    padding: 10px 12px;
+    margin-bottom: 4px;
+    border-radius: 4px;
+    border: 1px solid transparent;
+}
+QListWidget::item:selected {
+    background-color: #0A1128;
+    border: 1px solid #66FCF1;
+    color: #66FCF1;
+}
+QListWidget::item:hover:!selected {
+    background-color: #26313E;
+}
+QPushButton {
+    background-color: #1F2833;
+    color: #E6EEF5;
+    border: 1px solid #45A29E;
+    border-radius: 4px;
+    padding: 9px 14px;
+    font-weight: 600;
+    font-size: 12px;
+}
+QPushButton:hover {
+    background-color: #263342;
+    border-color: #66FCF1;
+    color: #66FCF1;
+}
+QPushButton:disabled {
+    color: #5C6B78;
+    border-color: #25303B;
+}
+QPushButton#primaryBtn {
+    background-color: #0A1128;
+    color: #66FCF1;
+    border: 1px solid #66FCF1;
+}
+QPushButton#primaryBtn:hover {
+    background-color: #12224A;
+}
+QPlainTextEdit {
+    background-color: #06080B;
+    color: #66FCF1;
+    border: 1px solid #1F2833;
+    border-radius: 4px;
+    font-family: "Share Tech Mono", monospace;
+    font-size: 11px;
+    padding: 8px;
+}
+"""
+
+
+def detect_default_kernel() -> str:
+    try:
+        res = subprocess.run(
+            ["grubby", "--default-kernel"],
+            capture_output=True,
+            text=True,
+            timeout=2,
+        )
+        if res.returncode == 0 and res.stdout.strip():
+            return os.path.basename(res.stdout.strip()).removeprefix("vmlinuz-")
+    except Exception:
+        pass
+    grubenv = "/boot/grub2/grubenv"
+    if os.path.isfile(grubenv):
+        try:
+            with open(grubenv, "r", encoding="utf-8", errors="ignore") as f:
+                for line in f:
+                    if line.startswith("saved_entry="):
+                        val = line.split("=", 1)[1].strip()
+                        m = re.search(r"([0-9]+\.[0-9]+\.[0-9]+-[^\s]+)", val)
+                        if m:
+                            return m.group(1)
+        except OSError:
+            pass
+    return "Requires Root Verification"
+
+
+def list_installed_kernels() -> list[str]:
+    paths = sorted(glob.glob("/boot/vmlinuz-*"), reverse=True)
+    kernels = []
+    for p in paths:
+        name = os.path.basename(p)
+        if "rescue" in name:
+            continue
+        kernels.append(name.removeprefix("vmlinuz-"))
+    return kernels
+
+
+class KernelManagerWindow(QMainWindow):
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWindowTitle("TURNLAKE · OS // KERNEL SUBSYSTEM MANAGER")
+        self.resize(740, 560)
+        if os.path.isfile(LOGO_SVG):
+            self.setWindowIcon(QIcon(LOGO_SVG))
+
+        self.proc = QProcess(self)
+        self.proc.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        self.proc.readyReadStandardOutput.connect(self._on_proc_output)
+        self.proc.finished.connect(self._on_proc_finished)
+
+        root = QWidget()
+        root.setObjectName("root")
+        self.setCentralWidget(root)
+        layout = QVBoxLayout(root)
+        layout.setContentsMargins(16, 16, 16, 16)
+        layout.setSpacing(12)
+
+        header = QFrame()
+        header.setObjectName("headerCard")
+        h_layout = QHBoxLayout(header)
+        h_layout.setContentsMargins(14, 12, 14, 12)
+        h_layout.setSpacing(14)
+
+        if os.path.isfile(LOGO_SVG):
+            svg = QSvgWidget(LOGO_SVG)
+            svg.setFixedSize(QSize(44, 44))
+            h_layout.addWidget(svg)
+
+        title_col = QVBoxLayout()
+        title_col.setSpacing(2)
+        title_lbl = QLabel("TURNLAKE · OS // KERNEL SUBSYSTEM MANAGER")
+        title_lbl.setObjectName("titleLabel")
+        sub_lbl = QLabel("DOCUMENT ID: TL-OS-882-INIT  |  DUAL-KERNEL ARCHITECTURE")
+        sub_lbl.setObjectName("subLabel")
+        title_col.addWidget(title_lbl)
+        title_col.addWidget(sub_lbl)
+        h_layout.addLayout(title_col, 1)
+        layout.addWidget(header)
+
+        accent = QFrame()
+        accent.setObjectName("accentLine")
+        layout.addWidget(accent)
+
+        panel = QFrame()
+        panel.setObjectName("panelCard")
+        p_layout = QVBoxLayout(panel)
+        p_layout.setContentsMargins(14, 12, 14, 12)
+        p_layout.setSpacing(10)
+
+        self.meta_label = QLabel()
+        self.meta_label.setObjectName("metaLabel")
+        p_layout.addWidget(self.meta_label)
+
+        self.kernel_list = QListWidget()
+        p_layout.addWidget(self.kernel_list, 1)
+
+        btn_row = QHBoxLayout()
+        btn_row.setSpacing(8)
+
+        self.btn_set_default = QPushButton("Lock Selected as Default Boot")
+        self.btn_set_default.setObjectName("primaryBtn")
+        self.btn_set_default.clicked.connect(self.action_set_default)
+
+        self.btn_install_ml = QPushButton("Install/Update Mainline (ELRepo)")
+        self.btn_install_ml.clicked.connect(lambda: self.run_helper(["install-ml"]))
+
+        self.btn_install_lts = QPushButton("Install/Update LTS (6.12)")
+        self.btn_install_lts.clicked.connect(lambda: self.run_helper(["install-lts"]))
+
+        self.btn_rebuild = QPushButton("Rebuild Modules & Initramfs")
+        self.btn_rebuild.clicked.connect(lambda: self.run_helper(["rebuild"]))
+
+        btn_row.addWidget(self.btn_set_default)
+        btn_row.addWidget(self.btn_install_ml)
+        btn_row.addWidget(self.btn_install_lts)
+        btn_row.addWidget(self.btn_rebuild)
+        p_layout.addLayout(btn_row)
+        layout.addWidget(panel, 2)
+
+        self.log_box = QPlainTextEdit()
+        self.log_box.setReadOnly(True)
+        self.log_box.setPlaceholderText("System log idle. Select a directive above to execute via Polkit...")
+        layout.addWidget(self.log_box, 1)
+
+        self.refresh_kernels()
+
+    def refresh_kernels(self) -> None:
+        active = platform.release()
+        default = detect_default_kernel()
+        self.meta_label.setText(f"ACTIVE KERNEL : {active}\nDEFAULT BOOT  : {default}")
+
+        self.kernel_list.clear()
+        for kver in list_installed_kernels():
+            tags = ["ELRepo Mainline" if kver.startswith("7.") else "Rocky LTS" if kver.startswith("6.12") else "Installed"]
+            if kver == active:
+                tags.append("ACTIVE")
+            if kver == default:
+                tags.append("DEFAULT BOOT")
+            item = QListWidgetItem(f"{kver}   [{' | '.join(tags)}]")
+            item.setData(Qt.ItemDataRole.UserRole, kver)
+            self.kernel_list.addItem(item)
+            if kver == default or (default == "Requires Root Verification" and kver == active):
+                self.kernel_list.setCurrentItem(item)
+
+        if self.kernel_list.count() > 0 and not self.kernel_list.currentItem():
+            self.kernel_list.setCurrentRow(0)
+
+    def _set_busy(self, busy: bool) -> None:
+        for btn in (self.btn_set_default, self.btn_install_ml, self.btn_install_lts, self.btn_rebuild):
+            btn.setEnabled(not busy)
+
+    def action_set_default(self) -> None:
+        item = self.kernel_list.currentItem()
+        if not item:
+            QMessageBox.warning(self, "TurnLake Kernel Manager", "Select an installed kernel first.")
+            return
+        kver = item.data(Qt.ItemDataRole.UserRole)
+        self.run_helper(["set-default", kver])
+
+    def run_helper(self, helper_args: list[str]) -> None:
+        if self.proc.state() != QProcess.ProcessState.NotRunning:
+            return
+        self.log_box.clear()
+        self.log_box.appendPlainText(f"> Executing privileged directive: pkexec {HELPER_BIN} --helper {' '.join(helper_args)}\n")
+        self._set_busy(True)
+        self.proc.start("pkexec", [HELPER_BIN, "--helper", *helper_args])
+
+    def _on_proc_output(self) -> None:
+        data = bytes(self.proc.readAllStandardOutput()).decode("utf-8", errors="replace")
+        if data:
+            self.log_box.insertPlainText(data)
+            self.log_box.ensureCursorVisible()
+
+    def _on_proc_finished(self, exit_code: int, _exit_status) -> None:
+        self._set_busy(False)
+        self.refresh_kernels()
+        if exit_code == 0:
+            self.log_box.appendPlainText("\n[OK] Directive completed cleanly. Reboot to apply kernel changes.")
+        elif exit_code in (126, 127):
+            self.log_box.appendPlainText("\n[CANCELLED] Polkit authentication cancelled or dismissed.")
+        else:
+            self.log_box.appendPlainText(f"\n[ERROR] Directive exited with status {exit_code}.")
+
+
+def main() -> int:
+    app = QApplication(sys.argv)
+    app.setFont(QFont("Space Grotesk", 10))
+    app.setStyleSheet(QSS)
+    win = KernelManagerWindow()
+    win.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
