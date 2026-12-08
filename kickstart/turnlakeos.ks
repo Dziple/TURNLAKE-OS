@@ -18,6 +18,7 @@ clearpart --all --initlabel
 part / --fstype="ext4" --size=14336
 
 bootloader --location=mbr --append="rhgb quiet nvidia-drm.modeset=1"
+xconfig --startxonboot
 
 # Core Rocky 10.3 Repositories (Enterprise bloat excluded)
 url --mirrorlist="https://mirrors.rockylinux.org/mirrorlist?arch=$basearch&repo=BaseOS-10"
