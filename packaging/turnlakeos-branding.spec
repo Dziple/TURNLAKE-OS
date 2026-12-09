@@ -1,6 +1,6 @@
 Name:           turnlakeos-branding
 Version:        10.3
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        TurnLakeOS tactical dark theme, wallpapers, and workstation utilities
 
 License:        GPL-3.0-or-later
@@ -94,14 +94,6 @@ install -p -m 0644 %{SOURCE6} %{buildroot}%{_sysconfdir}/skel/.config/breezerc
 install -p -m 0644 %{SOURCE7} %{buildroot}%{_sysconfdir}/skel/.config/kwinrc
 install -p -m 0644 %{SOURCE8} %{buildroot}%{_sysconfdir}/xdg/mimeapps.list
 
-cat << 'ABOUTKDE' > %{buildroot}%{_sysconfdir}/xdg/kcm-about-distrorc
-[General]
-LogoPath=/usr/share/icons/hicolor/256x256/apps/turnlakeos-logo.png
-Website=https://turnlakeos.org
-Variant=Night Action
-UseOSReleaseVersion=true
-ABOUTKDE
-
 cat << 'LOCKRC' > %{buildroot}%{_sysconfdir}/skel/.config/kscreenlockerrc
 [Greeter][Wallpaper][org.kde.image][General]
 Image=/usr/share/wallpapers/TurnLakeOS/contents/images/2688x1512.jpg
@@ -150,7 +142,6 @@ install -p -m 0644 %{SOURCE17} %{buildroot}%{_sysconfdir}/skel/.config/autostart
 %{_datadir}/wallpapers/TurnLakeMonolith
 %{_datadir}/color-schemes/TurnLakeTactical.colors
 %config(noreplace) %{_sysconfdir}/xdg/kdeglobals
-%config(noreplace) %{_sysconfdir}/xdg/kcm-about-distrorc
 %config(noreplace) %{_sysconfdir}/xdg/mimeapps.list
 %config(noreplace) %{_sysconfdir}/sddm.conf.d/turnlakeos.conf
 %{_datadir}/sddm/themes/breeze/theme.conf.user
